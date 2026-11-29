@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/* Design tokens: one place to restyle the whole app. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, sans-serif;
+
+  --color-bg: #0B0D10;
+  --color-surface: #15181D;
+  --color-surface-2: #1F242B;
+  --color-line: #22272F;
+  --color-ink: #F3F4F6;
+  --color-muted: #9CA3AF;
+
+  --color-steps: #34D399;
+  --color-steps-dim: #173B2E;
+  --color-kcal: #FB923C;
+  --color-kcal-dim: #3F2A17;
+  --color-water: #60A5FA;
+  --color-water-dim: #1A2C45;
+  --color-study: #A78BFA;
+  --color-study-dim: #2C2347;
+  --color-money: #FBBF24;
+  --color-money-dim: #3A2E12;
+  --color-danger: #F87171;
+}
+
+/* Base styles go in @layer base so Tailwind utility classes (text-*, bg-*) can override them. */
+@layer base {
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Space for the iPhone home indicator and notch when installed to the home screen. */
+.safe-top {
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+.safe-bottom {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* iOS zooms into inputs under 16px; keep them at 16px. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-study);
+  outline-offset: 2px;
+}
+}

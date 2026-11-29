@@ -1,0 +1,18 @@
+# build output
+backend/target/
+backend/data/
+backend/src/main/resources/static/
+frontend/node_modules/
+frontend/dist/
+# secrets
+.env
+*.local
+# editors
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+data/
+*.db
+*.tsbuildinfo
