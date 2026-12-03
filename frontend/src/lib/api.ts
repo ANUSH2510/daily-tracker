@@ -33,32 +33,74 @@ export function notifyChanged() {
   window.dispatchEvent(new Event('tracker:changed'))
 }
 
+/*
+ * Connection status for the banner in App.tsx. The free server sleeps when idle and can take up to
+ * a minute to wake, so: after 4 s of waiting we announce "slow", a failure announces "error",
+ * and the first success after that announces "ok".
+ */
+export type NetState = 'ok' | 'slow' | 'error'
+let inflight = 0
+let slowTimer: number | undefined
+const emitNet = (state: NetState) => window.dispatchEvent(new CustomEvent<NetState>('tracker:net', { detail: state }))
+
+const TIMEOUT_MS = 45_000
+
 async function request<R>(method: string, path: string, body?: unknown, token = getToken()): Promise<R> {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-  if (res.status === 401) {
-    window.dispatchEvent(new Event('tracker:unauthorized'))
-    throw new ApiError(401, 'Please sign in again')
-  }
-  if (!res.ok) {
-    let msg = `Something went wrong (${res.status})`
+  inflight++
+  if (inflight === 1) slowTimer = window.setTimeout(() => emitNet('slow'), 4000)
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), TIMEOUT_MS)
+  let ok = false
+  try {
+    let res: Response
     try {
-      const j = await res.json()
-      if (j?.error) msg = j.error
+      res = await fetch(`/api${path}`, {
+        method,
+        signal: controller.signal,
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      })
     } catch {
-      /* not JSON */
+      // Aborted by our timeout, or no network at all.
+      throw new ApiError(0, controller.signal.aborted
+        ? "The server didn't answer. It may be waking up; tap Retry."
+        : "Can't reach the server. Check your internet and tap Retry.")
     }
-    throw new ApiError(res.status, msg)
+    if (res.status === 401) {
+      ok = true
+      window.dispatchEvent(new Event('tracker:unauthorized'))
+      throw new ApiError(401, 'Please sign in again')
+    }
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new ApiError(res.status, `The server is starting up (error ${res.status}). Tap Retry in a few seconds.`)
+    }
+    if (!res.ok) {
+      ok = true // the server answered; this is a normal error, not a connection problem
+      let msg = `Something went wrong (${res.status})`
+      try {
+        const j = await res.json()
+        if (j?.error) msg = j.error
+      } catch {
+        /* not JSON */
+      }
+      throw new ApiError(res.status, msg)
+    }
+    ok = true
+    if (method !== 'GET') notifyChanged()
+    if (res.status === 204) return undefined as R
+    return (await res.json()) as R
+  } finally {
+    window.clearTimeout(timeout)
+    inflight = Math.max(0, inflight - 1)
+    if (!ok) emitNet('error')
+    if (inflight === 0) {
+      window.clearTimeout(slowTimer)
+      if (ok) emitNet('ok')
+    }
   }
-  if (method !== 'GET') notifyChanged()
-  if (res.status === 204) return undefined as R
-  return res.json() as Promise<R>
 }
 
 const get = <R>(p: string) => request<R>('GET', p)

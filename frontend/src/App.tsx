@@ -3,6 +3,7 @@ import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router
 import { getToken } from './lib/api'
 import { SheetsProvider, useSheets } from './components/sheets'
 import { ToastProvider } from './components/ui'
+import { NetBanner } from './components/NetBanner'
 import { IconBook, IconFood, IconMoney, IconPlus, IconStats, IconToday } from './components/Icons'
 import Today from './pages/Today'
 import FoodPage from './pages/Food'
@@ -25,6 +26,7 @@ export default function App() {
 
   return (
     <ToastProvider>
+      <NetBanner />
       {!authed ? <Login onLogin={() => setAuthed(true)} /> : (
         <BrowserRouter>
           <SheetsProvider>
@@ -48,7 +50,11 @@ export default function App() {
 function TabBar() {
   const sheets = useSheets()
   const { pathname } = useLocation()
-  useEffect(() => {window.scrollTo(0, 0)}, [pathname])
+  // Braces matter: an effect may only return a cleanup function. New Chrome/Edge versions make
+  // scrollTo() return a Promise, and returning that made React crash on every tab change.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   const tab = (to: string, label: string, icon: React.ReactNode) => (
     <NavLink to={to} end={to === '/'} aria-label={label}

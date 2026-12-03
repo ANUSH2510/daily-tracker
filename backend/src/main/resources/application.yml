@@ -2,16 +2,33 @@ server:
   port: ${PORT:8080}
   compression:
     enabled: true
+  tomcat:
+    # One user doesn't need Tomcat's default 200 threads; each thread costs memory.
+    threads:
+      max: 20
+      min-spare: 2
 
 spring:
   application:
     name: daily-tracker
+  main:
+    # Create beans on first use instead of all at startup: much faster start on a 0.1-CPU server.
+    lazy-initialization: true
   datasource:
     # Local dev: H2 file database in ./data (no install needed).
     # Production: set DB_URL=jdbc:postgresql://host:5432/db plus DB_USER / DB_PASSWORD.
     url: ${DB_URL:jdbc:h2:file:./data/tracker;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}
     username: ${DB_USER:sa}
     password: ${DB_PASSWORD:}
+    hikari:
+      # Small pool for one user and Neon's free plan. minimum-idle 0 lets every connection close
+      # when idle, so Neon's database can suspend (saving its free compute hours); the next request
+      # opens a fresh connection instead of reusing one Neon already closed.
+      maximum-pool-size: 3
+      minimum-idle: 0
+      idle-timeout: 60000
+      max-lifetime: 240000
+      connection-timeout: 20000
   jpa:
     hibernate:
       ddl-auto: update

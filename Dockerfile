@@ -23,4 +23,11 @@ FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 COPY --from=api /app/backend/target/daily-tracker-1.0.0.jar app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+# Render's free plan has 512 MB RAM and 0.1 CPU. Java's TOTAL memory = heap + metaspace + code cache
+# + thread stacks + native, so each part is capped to keep the whole process under ~450 MB.
+# Exceeding 512 MB gets the container killed, and Render returns 502 while it restarts.
+ENTRYPOINT ["java", \
+  "-Xmx200m", "-Xss512k", \
+  "-XX:MaxMetaspaceSize=128m", "-XX:ReservedCodeCacheSize=40m", "-XX:MaxDirectMemorySize=32m", \
+  "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", \
+  "-jar", "app.jar"]
